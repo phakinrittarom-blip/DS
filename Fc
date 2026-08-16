@@ -1,0 +1,300 @@
+-- ==========================================
+-- โหลด Rayfield UI Library
+-- ==========================================
+local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
+
+-- ตัวแปรระบบ Roblox
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local RunService = game:GetService("RunService")
+local CoreGui = game:GetService("CoreGui")
+
+-- สร้าง Window หลัก
+local Window = Rayfield:CreateWindow({
+   Name = "phakin Hub",
+   LoadingTitle = "phakin Hub Loading...",
+   LoadingSubtitle = "by phakin",
+   ConfigurationSaving = {
+      Enabled = false,
+   },
+   Discord = {
+      Enabled = false,
+   },
+   KeySystem = false
+})
+
+-- ==========================================
+-- ปุ่มลอย เปิด/ปิด UI บนหน้าจอ
+-- ==========================================
+local parentGui = (gethui and gethui()) or CoreGui or LocalPlayer:WaitForChild("PlayerGui")
+
+if parentGui:FindFirstChild("phakin_ToggleUI") then
+    parentGui.phakin_ToggleUI:Destroy()
+end
+
+local toggleScreen = Instance.new("ScreenGui")
+toggleScreen.Name = "phakin_ToggleUI"
+toggleScreen.ResetOnSpawn = false
+toggleScreen.Parent = parentGui
+
+local toggleBtn = Instance.new("TextButton")
+toggleBtn.Name = "ToggleButton"
+toggleBtn.Parent = toggleScreen
+toggleBtn.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+toggleBtn.Position = UDim2.new(0, 15, 0.4, 0)
+toggleBtn.Size = UDim2.new(0, 95, 0, 35)
+toggleBtn.Font = Enum.Font.SourceSansBold
+toggleBtn.Text = "เปิด/ปิด UI"
+toggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+toggleBtn.TextSize = 14
+toggleBtn.Active = true
+toggleBtn.Draggable = true
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 6)
+corner.Parent = toggleBtn
+
+local uiVisible = true
+toggleBtn.MouseButton1Click:Connect(function()
+    uiVisible = not uiVisible
+    if uiVisible then
+        Rayfield:Unflag()
+    end
+    -- สลับการซ่อน/แสดงของ Rayfield Window
+    local coreApp = parentGui:FindFirstChild("Rayfield") or CoreGui:FindFirstChild("Rayfield")
+    if coreApp then
+        coreApp.Enabled = uiVisible
+    end
+end)
+
+-- ==========================================
+-- 1. แท็บผู้เล่น (Player)
+-- ==========================================
+local PlayerTab = Window:CreateTab("ผู้เล่น", 4483362458)
+local PlayerSection = PlayerTab:CreateSection("ปรับแต่งตัวละคร")
+
+local WalkSpeedSlider = PlayerTab:CreateSlider({
+   Name = "ความเร็วเดิน (WalkSpeed)",
+   Range = {16, 200},
+   Increment = 1,
+   Suffix = "Speed",
+   CurrentValue = 16,
+   Flag = "WalkSpeedSlider",
+   Callback = function(Value)
+      if LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") then
+          LocalPlayer.Character:FindFirstChildOfClass("Humanoid").WalkSpeed = Value
+      end
+   end,
+})
+
+local JumpPowerSlider = PlayerTab:CreateSlider({
+   Name = "แรงกระโดด (JumpPower)",
+   Range = {50, 300},
+   Increment = 1,
+   Suffix = "Power",
+   CurrentValue = 50,
+   Flag = "JumpPowerSlider",
+   Callback = function(Value)
+      if LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") then
+          local hum = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+          hum.UseJumpPower = true
+          hum.JumpPower = Value
+      end
+   end,
+})
+
+PlayerTab:CreateButton({
+   Name = "รีเซ็ตค่าเดิม",
+   Callback = function()
+      if LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") then
+          local hum = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+          hum.WalkSpeed = 16
+          hum.JumpPower = 50
+          WalkSpeedSlider:Set(16)
+          JumpPowerSlider:Set(50)
+      end
+   end,
+})
+
+-- ==========================================
+-- 2. แท็บมองทะลุ (ESP)
+-- ==========================================
+local EspTab = Window:CreateTab("มองทะลุ", 4483362458)
+EspTab:CreateSection("ระบบ ESP")
+
+local espEnabled = false
+
+local function applyESP(chr)
+    if not chr or chr == LocalPlayer.Character then return end
+    if chr:FindFirstChild("phakin_ESP") then chr.phakin_ESP:Destroy() end
+    
+    local highlight = Instance.new("Highlight")
+    highlight.Name = "phakin_ESP"
+    highlight.FillColor = Color3.fromRGB(255, 0, 0)
+    highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
+    highlight.FillTransparency = 0.5
+    highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    highlight.Enabled = espEnabled
+    highlight.Parent = chr
+end
+
+local function trackPlayer(plr)
+    if plr == LocalPlayer then return end
+    if plr.Character then applyESP(plr.Character) end
+    plr.CharacterAdded:Connect(applyESP)
+end
+
+for _, plr in pairs(Players:GetPlayers()) do trackPlayer(plr) end
+Players.PlayerAdded:Connect(trackPlayer)
+
+EspTab:CreateToggle({
+   Name = "เปิดระบบมองทะลุ (ESP)",
+   CurrentValue = false,
+   Flag = "ESPToggle",
+   Callback = function(Value)
+      espEnabled = Value
+      for _, p in pairs(Players:GetPlayers()) do
+          if p ~= LocalPlayer and p.Character and p.Character:FindFirstChild("phakin_ESP") then
+              p.Character.phakin_ESP.Enabled = Value
+          end
+      end
+   end,
+})
+
+-- ==========================================
+-- 3. แท็บวาร์ป & ชนกระเด็น (Teleport & Fling)
+-- ==========================================
+local TeleTab = Window:CreateTab("วาร์ป & Fling", 4483362458)
+TeleTab:CreateSection("ระบบ Fling & Teleport")
+
+local targetPlayerName = ""
+local flingEnabled = false
+local flingAllEnabled = false
+
+local function getOtherPlayers()
+    local tbl = {}
+    for _, p in pairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer then table.insert(tbl, p.Name) end
+    end
+    if #tbl == 0 then table.insert(tbl, "ไม่มีผู้เล่นอื่น") end
+    return tbl
+end
+
+local PlayerDropdown = TeleTab:CreateDropdown({
+   Name = "เลือกผู้เล่นเป้าหมาย",
+   Options = getOtherPlayers(),
+   CurrentOption = getOtherPlayers()[1],
+   Flag = "TargetDropdown",
+   Callback = function(Option)
+      targetPlayerName = type(Option) == "table" and Option[1] or Option
+   end,
+})
+
+TeleTab:CreateButton({
+   Name = "รีเฟรชรายชื่อผู้เล่น",
+   Callback = function()
+      PlayerDropdown:Set(getOtherPlayers())
+   end,
+})
+
+TeleTab:CreateButton({
+   Name = "วาร์ปไปหาผู้เล่นที่เลือก",
+   Callback = function()
+      local target = Players:FindFirstChild(targetPlayerName)
+      if target and target.Character and target.Character:FindFirstChild("HumanoidRootPart") then
+          if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+              LocalPlayer.Character.HumanoidRootPart.CFrame = target.Character.HumanoidRootPart.CFrame
+          end
+      end
+   end,
+})
+
+TeleTab:CreateToggle({
+   Name = "ชนกระเด็น (Fling Target)",
+   CurrentValue = false,
+   Flag = "FlingTargetToggle",
+   Callback = function(Value)
+      flingEnabled = Value
+      if Value then
+          task.spawn(function()
+              while flingEnabled do
+                  task.wait()
+                  local target = Players:FindFirstChild(targetPlayerName)
+                  local myChar = LocalPlayer.Character
+                  if target and target.Character and myChar then
+                      local myHRP = myChar:FindFirstChild("HumanoidRootPart")
+                      local tHRP = target.Character:FindFirstChild("HumanoidRootPart")
+                      if myHRP and tHRP then
+                          myHRP.CFrame = tHRP.CFrame
+                          myHRP.Velocity = Vector3.new(0, 99999, 0)
+                          myHRP.RotVelocity = Vector3.new(99999, 99999, 99999)
+                      end
+                  end
+              end
+              if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+                  LocalPlayer.Character.HumanoidRootPart.Velocity = Vector3.new(0, 0, 0)
+                  LocalPlayer.Character.HumanoidRootPart.RotVelocity = Vector3.new(0, 0, 0)
+              end
+          end)
+      end
+   end,
+})
+
+TeleTab:CreateToggle({
+   Name = "ชนกระเด็นทุกคน (Fling All)",
+   CurrentValue = false,
+   Flag = "FlingAllToggle",
+   Callback = function(Value)
+      flingAllEnabled = Value
+      if Value then
+          task.spawn(function()
+              while flingAllEnabled do
+                  task.wait()
+                  for _, target in pairs(Players:GetPlayers()) do
+                      if not flingAllEnabled then break end
+                      if target ~= LocalPlayer and target.Character and target.Character:FindFirstChild("HumanoidRootPart") then
+                          local myChar = LocalPlayer.Character
+                          if myChar and myChar:FindFirstChild("HumanoidRootPart") then
+                              local myHRP = myChar.HumanoidRootPart
+                              local tHRP = target.Character.HumanoidRootPart
+                              myHRP.CFrame = tHRP.CFrame
+                              myHRP.Velocity = Vector3.new(0, 99999, 0)
+                              myHRP.RotVelocity = Vector3.new(99999, 99999, 99999)
+                          end
+                      end
+                  end
+              end
+              if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+                  LocalPlayer.Character.HumanoidRootPart.Velocity = Vector3.new(0, 0, 0)
+                  LocalPlayer.Character.HumanoidRootPart.RotVelocity = Vector3.new(0, 0, 0)
+              end
+          end)
+      end
+   end,
+})
+
+-- ==========================================
+-- 4. แท็บทั่วไป (Misc)
+-- ==========================================
+local MiscTab = Window:CreateTab("ทั่วไป", 4483362458)
+MiscTab:CreateSection("ฟังก์ชันเสริม")
+
+local noclipEnabled = false
+MiscTab:CreateToggle({
+   Name = "เดินทะลุกำแพง (Noclip)",
+   CurrentValue = false,
+   Flag = "NoclipToggle",
+   Callback = function(Value)
+      noclipEnabled = Value
+   end,
+})
+
+RunService.Stepped:Connect(function()
+    if noclipEnabled and LocalPlayer.Character then
+        for _, part in pairs(LocalPlayer.Character:GetDescendants()) do
+            if part:IsA("BasePart") then
+                part.CanCollide = false
+            end
+        end
+    end
+end)
